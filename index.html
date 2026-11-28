@@ -12,7 +12,7 @@
 html{background:var(--paper)}
 body{margin:0;color:var(--ink);font-family:"LXGW WenKai TC","Kaiti TC","BiauKai","標楷體","PingFang TC","Microsoft JhengHei",serif;font-size:16px;line-height:1.5;min-height:100vh;
  background-color:var(--paper);background-image:linear-gradient(var(--grid) 1px,transparent 1px),linear-gradient(90deg,var(--grid) 1px,transparent 1px);background-size:22px 22px;
- padding:calc(16px + env(safe-area-inset-top)) 14px calc(48px + env(safe-area-inset-bottom));max-width:520px;margin-inline:auto}
+ padding:calc(16px + env(safe-area-inset-top)) 14px calc(8px + env(safe-area-inset-bottom));max-width:520px;margin-inline:auto}
 button,input{font:inherit;color:inherit}
 button{cursor:pointer;touch-action:manipulation}
 :focus-visible{outline:3px solid var(--hl);outline-offset:2px}
@@ -108,6 +108,9 @@ h1 span{background:linear-gradient(transparent 55%,var(--hl) 55%);padding:0 4px}
 .sv{min-height:44px;padding:0 18px;border:2px solid var(--ink);border-radius:22px;background:var(--ink);color:#fff;font-size:16px}
 .trio{display:flex;gap:8px;margin-top:4px}
 .trio .big{flex:1;margin-top:0;font-size:15px;padding:0 2px}
+.evdates{display:flex;gap:8px;margin:8px 0}.evdates label{flex:1;min-width:0;font-size:14px;color:var(--mute)}.evdates .inp{margin-top:2px;padding:8px}
+.evl .eve{color:var(--ink)}
+.foot{margin-top:16px;text-align:center;font-size:14px}.foot a{color:var(--mute);text-decoration:underline;text-underline-offset:3px;display:inline-block;padding:8px 12px}
 .big.ghost{background:#fff;color:var(--ink)}
 </style>
 </head>
@@ -143,6 +146,8 @@ h1 span{background:linear-gradient(transparent 55%,var(--hl) 55%);padding:0 4px}
   <ul id="ml"></ul>
 </div>
 
+<footer class="foot"><a href="https://github.com/756y/day_off" target="_blank" rel="noopener noreferrer">GitHub 專案頁面</a></footer>
+
 <div class="back" id="back"></div>
 <div class="sheet" id="sheet" role="dialog" aria-modal="true"></div>
 
@@ -151,7 +156,7 @@ const NAME={dad:'爸',mom:'媽'};
 const DEF=()=>({cfg:{dad:{work:4,rest:2,anchor:'2026-11-28'},mom:{work:3,rest:1,anchor:'2026-11-28'}},leaves:[],events:[]});
 const KEY='parents-calendar-v1';
 let S=load();
-function load(){try{const r=localStorage.getItem(KEY);if(r){const o=JSON.parse(r);if(o&&o.cfg&&o.leaves){if(!Array.isArray(o.events))o.events=[];return o}}}catch(e){}return DEF()}
+function load(){try{const r=localStorage.getItem(KEY);if(r){const o=JSON.parse(r);if(o&&o.cfg&&o.leaves){if(!Array.isArray(o.events))o.events=[];o.events=o.events.map(e=>e.start?e:{id:e.id,start:e.date,end:e.date,text:e.text});return o}}}catch(e){}return DEF()}
 function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
 const $=id=>document.getElementById(id);
 const pad=n=>String(n).padStart(2,'0');
@@ -164,7 +169,8 @@ const wd=s=>'週'+WD[new Date(dn(s)*864e5).getUTCDay()];
 const md=s=>{const[,m,d]=s.split('-');return `${+m}/${+d}`};
 const TYPE={leave:'請假',off:'調休',work:'加班'};
 const uid=()=>Date.now()+Math.random();
-const evOf=s=>S.events.filter(e=>e.date===s);
+const evOf=s=>S.events.filter(e=>e.start<=s&&s<=e.end);
+const rng=e=>e.start===e.end?md(e.start):md(e.start)+' – '+md(e.end);
 function toast(t){const d=document.createElement('div');d.className='toast';d.textContent=t;document.body.appendChild(d);setTimeout(()=>d.remove(),2600)}
 function ask(msg){return new Promise(res=>{
   const d=document.createElement('div');d.className='ask';
@@ -226,7 +232,7 @@ function renderCal(){
       return `<span class="chip ph">·</span>`;
     };
     c.innerHTML=`<span class="n">${+s.slice(8)}</span><span class="chips">${chip('dad',a)}${chip('mom',b)}</span>${evOf(s).length?'<i class="evd"></i>':''}`;
-    c.onclick=()=>{if(armed===s&&sel===s){openDay();return}sel=s;armed=s;view=s.slice(0,7);render()};
+    c.onclick=()=>{if(armed===s&&sel===s){openDay(true);return}sel=s;armed=s;view=s.slice(0,7);render()};
     g.appendChild(c);
   }
 }
@@ -251,13 +257,13 @@ function renderMonth(){
   const ul=$('ml');ul.innerHTML='';
   const[y,m]=view.split('-').map(Number),a=`${view}-01`,b=ds(dn(a)+new Date(y,m,0).getDate()-1),items=[];
   S.leaves.filter(l=>l.end>=a&&l.start<=b).forEach(l=>items.push({d:l.start<a?a:l.start,t:`${NAME[l.who]}　${TYPE[l.type]}　${l.start===l.end?md(l.start):md(l.start)+' – '+md(l.end)}${l.note?'　'+l.note:''}`}));
-  S.events.filter(e=>e.date>=a&&e.date<=b).forEach(e=>items.push({d:e.date,t:`日程　${md(e.date)}　${e.text}`}));
+  S.events.filter(e=>e.end>=a&&e.start<=b).forEach(e=>items.push({d:e.start<a?a:e.start,t:`日程　${rng(e)}　${e.text}`}));
   items.sort((x,z)=>x.d.localeCompare(z.d));
   if(!items.length){const li=document.createElement('li');li.className='hint';li.textContent='這個月沒有請假或日程。';ul.appendChild(li);return}
   items.forEach(it=>{
     const li=document.createElement('li'),bt=document.createElement('button');
     bt.textContent=it.t;
-    bt.onclick=()=>{sel=it.d;view=sel.slice(0,7);render();openDay()};
+    bt.onclick=()=>{sel=it.d;view=sel.slice(0,7);render();openDay(true)};
     li.appendChild(bt);ul.appendChild(li);
   });
 }
@@ -268,8 +274,11 @@ function closeSheet(){$('sheet').classList.remove('on');$('back').classList.remo
 $('back').onclick=closeSheet;
 document.addEventListener('keydown',e=>{if(e.key==='Escape')closeSheet()});
 
-function openDay(){
-  const noteVal=($('snote')||{}).value||'';
+let evEdit=null,evS=null,evE=null;
+function openDay(reset,noteOv){
+  if(reset){evEdit=null;evS=sel;evE=sel;noteOv=''}
+  if(!evS){evS=sel;evE=sel}
+  const noteVal=noteOv!==undefined?noteOv:(($('snote')||{}).value||'');
   let h=`<div class="sh"><h3>${md(sel)}（${wd(sel)}）</h3><button class="x" id="cx" aria-label="關閉">✕</button></div>
   <div class="step">連續<button id="dm" aria-label="減少一天">−</button><b>${span}</b><button id="dp" aria-label="增加一天">＋</button>天</div>`;
   for(const w of['dad','mom']){
@@ -278,7 +287,10 @@ function openDay(){
     h+=`<div class="wrow ${w}"><div class="wl"><span class="chip ${w}">${NAME[w]}</span>${esc(label(w,sel))}</div><div class="seg">`+
       opts.map(([t,x])=>`<button data-w="${w}" data-t="${t}" class="${st.tag===t?'on':''}">${x}</button>`).join('')+`</div></div>`;
   }
-  h+=`<div class="addrow"><input class="inp" id="snote" maxlength="40" placeholder="備註或日程，例如：回診" value="${esc(noteVal)}"><button id="sadd">加入日程</button></div><p class="hint" style="margin:6px 0 0">按請假、調休、加班時會一起存這則備註；按「加入日程」只記在這天。</p><ul class="evl">`+evOf(sel).map(e=>`<li><span>${esc(e.text)}</span><button class="evx" data-id="${e.id}">刪除</button></li>`).join('')+`</ul>`;
+  h+=`<div class="addrow"><input class="inp" id="snote" maxlength="40" placeholder="備註或日程，例如：回診" value="${esc(noteVal)}"></div>
+  <div class="evdates"><label>日程　從<input type="date" class="inp" id="es" value="${evS}"></label><label>到<input type="date" class="inp" id="ee" value="${evE}" min="${evS}"></label></div>
+  <div class="trio"><button class="big" id="sadd">${evEdit?'儲存修改':'加入日程'}</button>${evEdit?'<button class="big ghost" id="scx">取消編輯</button>':''}</div>
+  <p class="hint" style="margin:6px 0 0">按請假、調休、加班時會一起存上面的備註；日程可選一段日期，按「${evEdit?'儲存修改':'加入日程'}」才會存。</p><ul class="evl">`+evOf(sel).map(e=>`<li><span>${esc(e.text)}${e.start!==e.end?`<br><small class="hint">${rng(e)}</small>`:''}</span><button class="eve" data-id="${e.id}">編輯</button><button class="evx" data-id="${e.id}">刪除</button></li>`).join('')+`</ul>`;
   show(h);
   $('cx').onclick=closeSheet;
   $('dm').onclick=()=>{span=Math.max(1,span-1);openDay()};
@@ -287,12 +299,23 @@ function openDay(){
     const w=b.dataset.w,t=b.dataset.t,end=ds(dn(sel)+span-1),note=$('snote').value.trim();
     removeRange(w,sel,end);
     if(t)S.leaves.push({id:uid(),who:w,type:t,start:sel,end,note});
-    save();span=1;$('snote').value='';render();openDay();
+    save();span=1;render();openDay(true);
   });
-  const add=()=>{const t=$('snote').value.trim();if(!t){toast('先輸入日程內容');return}S.events.push({id:uid(),date:sel,text:t});save();$('snote').value='';render();openDay()};
+  $('es').onchange=e=>{evS=e.target.value||sel;if(!evE||evE<evS)evE=evS;openDay()};
+  $('ee').onchange=e=>{evE=e.target.value||evS;if(evE<evS)evE=evS;openDay()};
+  const add=()=>{
+    const t=$('snote').value.trim();if(!t){toast('先輸入日程內容');return}
+    if(evE<evS){toast('結束日期不能早於開始日期');return}
+    if(evEdit){const e=S.events.find(x=>String(x.id)===String(evEdit));if(e){e.text=t;e.start=evS;e.end=evE}}
+    else S.events.push({id:uid(),start:evS,end:evE,text:t});
+    save();toast(evEdit?'已修改日程':'已加入日程');evEdit=null;render();openDay(true)};
   $('sadd').onclick=add;
+  if($('scx'))$('scx').onclick=()=>openDay(true);
   $('snote').onkeydown=e=>{if(e.key==='Enter')add()};
-  $('sheet').querySelectorAll('.evx').forEach(b=>b.onclick=()=>{S.events=S.events.filter(x=>String(x.id)!==b.dataset.id);save();render();openDay()});
+  $('sheet').querySelectorAll('.eve').forEach(b=>b.onclick=()=>{
+    const e=S.events.find(x=>String(x.id)===b.dataset.id);if(!e)return;
+    evEdit=e.id;evS=e.start;evE=e.end;openDay(false,e.text);$('snote').focus()});
+  $('sheet').querySelectorAll('.evx').forEach(b=>b.onclick=()=>{S.events=S.events.filter(x=>String(x.id)!==b.dataset.id);if(String(evEdit)===b.dataset.id)evEdit=null;save();render();openDay()});
 }
 
 function openCfg(){
@@ -333,7 +356,7 @@ function openCfg(){
       const ls=o.leaves.filter(l=>(l.who==='dad'||l.who==='mom')&&['leave','off','work'].includes(l.type)&&D.test(l.start)&&D.test(l.end)&&l.start<=l.end)
         .map(l=>({id:uid(),who:l.who,type:l.type,start:l.start,end:l.end,note:String(l.note||'').slice(0,40)}));
       if(!(await ask(`匯入會取代目前的班表和 ${S.leaves.length} 筆請假紀錄，改成備份裡的班表和 ${ls.length} 筆紀錄。確定嗎？`)))return;
-      const evs=(Array.isArray(o.events)?o.events:[]).filter(e=>D.test(e.date)&&e.text).map(e=>({id:uid(),date:e.date,text:String(e.text).slice(0,40)}));
+      const evs=(Array.isArray(o.events)?o.events:[]).map(e=>({id:uid(),start:e.start||e.date,end:e.end||e.start||e.date,text:String(e.text||'').slice(0,40)})).filter(e=>D.test(e.start)&&D.test(e.end)&&e.start<=e.end&&e.text);
       const c=w=>({work:+o.cfg[w].work,rest:+o.cfg[w].rest,anchor:o.cfg[w].anchor});
       S={cfg:{dad:c('dad'),mom:c('mom')},leaves:ls,events:evs};
       save();render();closeSheet();toast('已匯入備份');
@@ -350,7 +373,7 @@ $('today').onclick=()=>{TODAY=todayStr();view=TODAY.slice(0,7);sel=TODAY;armed=n
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&todayStr()!==TODAY){TODAY=todayStr();view=TODAY.slice(0,7);sel=TODAY;render()}});
 
 function renderDetail(){
-  $('detail').innerHTML=`<b>${md(sel)}（${wd(sel)}）</b><div class="two">`+['dad','mom'].map(w=>`<div><span class="chip ${w}" style="display:inline-block;vertical-align:middle">${NAME[w]}</span> ${esc(label(w,sel))}</div>`).join('')+`</div>`+evOf(sel).map(e=>`<div class="evt">・${esc(e.text)}</div>`).join('')+`<div class="hint">再點一次這天可編輯</div>`;
+  $('detail').innerHTML=`<b>${md(sel)}（${wd(sel)}）</b><div class="two">`+['dad','mom'].map(w=>`<div><span class="chip ${w}" style="display:inline-block;vertical-align:middle">${NAME[w]}</span> ${esc(label(w,sel))}</div>`).join('')+`</div>`+evOf(sel).map(e=>`<div class="evt">・${esc(e.text)}${e.start!==e.end?`<small class="hint">（${rng(e)}）</small>`:''}</div>`).join('')+`<div class="hint">再點一次這天可編輯</div>`;
 }
 function render(){renderNow();renderCal();renderDetail();renderFind();renderMonth()}
 render();
